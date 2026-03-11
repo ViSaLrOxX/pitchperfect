@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PitchPerfect – Guitar Tuner</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f7f4ef;
+  --surface: #ffffff;
+  --border: #e0dbd2;
+  --text: #1a1814;
+  --muted: #9e9a92;
+  --sharp: #c0392b;
+  --flat: #2980b9;
+  --in-tune: #27ae60;
+  --needle: #1a1814;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Mono', monospace;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 3rem 1.5rem 2rem;
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background: radial-gradient(ellipse at 50% 100%, rgba(200,190,170,0.3) 0%, transparent 60%);
+  pointer-events: none;
+}
+.container {
+  width: 100%;
+  max-width: 480px;
+  position: relative;
+  z-index: 1;
+}
+header {
+  text-align: center;
+  margin-bottom: 3rem;
+}
+h1 {
+  font-family: 'Instrument Serif', serif;
+  font-size: 3rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  line-height: 1;
+}
+h1 em { font-style: italic; color: var(--muted); }
+.sub {
+  font-size: 0.65rem;
+  letter-spacing: 0.3em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-top: 0.4rem;
+}
+.meter-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2.5rem 2rem 2rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 2px 20px rgba(0,0,0,0.04);
+}
+.note-display {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+.note-letter {
+  font-family: 'Instrument Serif', serif;
+  font-size: 7rem;
+  line-height: 1;
+  font-weight: 400;
+  transition: color 0.2s;
+  color: var(--text);
+}
+.note-letter.sharp { color: var(--sharp); }
+.note-letter.flat { color: var(--flat); }
+.note-letter.in-tune { color: var(--in-tune); }
+.note-octave {
+  font-size: 0.8rem;
+  color: var(--muted);
+  letter-spacing: 0.15em;
+  margin-top: -0.5rem;
+}
+.freq-display {
+  font-size: 0.7rem;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  margin-top: 0.3rem;
+}
+.arc-meter {
+  position: relative;
+  height: 130px;
+  margin-bottom: 1.5rem;
+}
+.arc-meter svg {
+  width: 100%;
+  height: 100%;
+}
+.cents-display {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--muted);
+  letter-spacing: 0.15em;
+}
+.cents-value {
+  font-size: 1.1rem;
+  font-weight: 500;
+  display: inline-block;
+  min-width: 6ch;
+  text-align: center;
+}
+.cents-value.sharp { color: var(--sharp); }
+.cents-value.flat { color: var(--flat); }
+.cents-value.in-tune { color: var(--in-tune); }
+.status-text {
+  font-size: 0.65rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin-top: 0.3rem;
+  display: block;
+}
+.status-text.in-tune { color: var(--in-tune); }
+.status-text.sharp { color: var(--sharp); }
+.status-text.flat { color: var(--flat); }
+.status-text.waiting { color: var(--muted); }
+.start-btn {
+  width: 100%;
+  background: var(--text);
+  color: var(--bg);
+  border: none;
+  border-radius: 6px;
+  padding: 1rem;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-bottom: 1.5rem;
+}
+.start-btn:hover { background: #333; }
+.start-btn.active {
+  background: var(--in-tune);
+}
+.strings-grid {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 20px rgba(0,0,0,0.04);
+}
+.strings-title {
+  padding: 0.8rem 1.2rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.6rem;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.string-row {
+  display: grid;
+  grid-template-columns: 40px 1fr 80px;
+  align-items: center;
+  padding: 0.7rem 1.2rem;
+  border-bottom: 1px solid var(--border);
+  gap: 1rem;
+  transition: background 0.15s;
+}
+.string-row:last-child { border-bottom: none; }
+.string-row.active { background: rgba(39,174,96,0.06); }
+.string-num {
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+.string-note {
+  font-family: 'Instrument Serif', serif;
+  font-size: 1.2rem;
+}
+.string-freq {
+  font-size: 0.65rem;
+  color: var(--muted);
+  text-align: right;
+  letter-spacing: 0.05em;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Pitch<em>Perfect</em></h1>
+    <div class="sub">Chromatic Guitar Tuner</div>
+  </header>
+
+  <div class="meter-wrap">
+    <div class="note-display">
+      <div class="note-letter" id="noteLetter">—</div>
+      <div class="note-octave" id="noteOctave">OCTAVE —</div>
+      <div class="freq-display" id="freqDisplay">— Hz</div>
+    </div>
+
+    <div class="arc-meter">
+      <svg id="arcSvg" viewBox="0 0 400 130" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#2980b9;stop-opacity:0.6"/>
+            <stop offset="50%" style="stop-color:#27ae60;stop-opacity:0.8"/>
+            <stop offset="100%" style="stop-color:#c0392b;stop-opacity:0.6"/>
+          </linearGradient>
+        </defs>
+        <path d="M 40 120 A 160 160 0 0 1 360 120" fill="none" stroke="url(#arcGrad)" stroke-width="3" stroke-linecap="round"/>
+        <path d="M 40 120 A 160 160 0 0 1 360 120" fill="none" stroke="#e0dbd2" stroke-width="1" stroke-linecap="round" stroke-dasharray="4 8"/>
+        <line x1="200" y1="120" x2="200" y2="30" stroke="#e0dbd2" stroke-width="1.5" stroke-linecap="round"/>
+        <text x="35" y="135" font-family="DM Mono" font-size="10" fill="#9e9a92" text-anchor="middle">−50</text>
+        <text x="365" y="135" font-family="DM Mono" font-size="10" fill="#9e9a92" text-anchor="middle">+50</text>
+        <text x="200" y="135" font-family="DM Mono" font-size="10" fill="#27ae60" text-anchor="middle">0</text>
+        <g id="needleGroup" transform="rotate(0, 200, 120)">
+          <line id="needle" x1="200" y1="120" x2="200" y2="28" stroke="#1a1814" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="200" cy="120" r="5" fill="#1a1814"/>
+        </g>
+        <g id="inTuneIndicator" opacity="0">
+          <circle cx="200" cy="79" r="7" fill="none" stroke="#27ae60" stroke-width="2"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="cents-display">
+      <div class="cents-value" id="centsValue">— ¢</div>
+      <span class="status-text waiting" id="statusText">Tap to start listening</span>
+    </div>
+  </div>
+
+  <button class="start-btn" id="startBtn" onclick="toggleTuner()">Start Tuner</button>
+
+  <div class="strings-grid">
+    <div class="strings-title">Standard Tuning — E A D G B e</div>
+    <div class="string-row" id="str6"><div class="string-num">6th</div><div class="string-note">E2</div><div class="string-freq">82.41 Hz</div></div>
+    <div class="string-row" id="str5"><div class="string-num">5th</div><div class="string-note">A2</div><div class="string-freq">110.00 Hz</div></div>
+    <div class="string-row" id="str4"><div class="string-num">4th</div><div class="string-note">D3</div><div class="string-freq">146.83 Hz</div></div>
+    <div class="string-row" id="str3"><div class="string-num">3rd</div><div class="string-note">G3</div><div class="string-freq">196.00 Hz</div></div>
+    <div class="string-row" id="str2"><div class="string-num">2nd</div><div class="string-note">B3</div><div class="string-freq">246.94 Hz</div></div>
+    <div class="string-row" id="str1"><div class="string-num">1st</div><div class="string-note">E4</div><div class="string-freq">329.63 Hz</div></div>
+  </div>
+</div>
+
+<script>
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const STRING_FREQS = [82.41, 110.00, 146.83, 196.00, 246.94, 329.63];
+const STRING_IDS = ['str6','str5','str4','str3','str2','str1'];
+
+let audioCtx = null;
+let analyser = null;
+let stream = null;
+let animFrame = null;
+let isRunning = false;
+
+function freqToNoteInfo(freq) {
+  const semitones = 12 * Math.log2(freq / 440);
+  const rounded = Math.round(semitones);
+  const cents = (semitones - rounded) * 100;
+  const noteIndex = ((rounded % 12) + 12 + 9) % 12;
+  const octave = Math.floor((rounded + 57) / 12);
+  return { note: NOTE_NAMES[noteIndex], octave, cents };
+}
+
+function autoCorrelate(buffer, sampleRate) {
+  const SIZE = buffer.length;
+  let rms = 0;
+  for (let i = 0; i < SIZE; i++) rms += buffer[i] * buffer[i];
+  rms = Math.sqrt(rms / SIZE);
+  if (rms < 0.01) return -1;
+
+  let r1 = 0, r2 = SIZE - 1;
+  const thres = 0.2;
+  for (let i = 0; i < SIZE / 2; i++) { if (Math.abs(buffer[i]) < thres) { r1 = i; break; } }
+  for (let i = 1; i < SIZE / 2; i++) { if (Math.abs(buffer[SIZE - i]) < thres) { r2 = SIZE - i; break; } }
+  const buf2 = buffer.slice(r1, r2);
+  const c = new Float32Array(buf2.length).fill(0);
+  for (let i = 0; i < buf2.length; i++)
+    for (let j = 0; j < buf2.length - i; j++)
+      c[i] += buf2[j] * buf2[j + i];
+
+  let d = 0;
+  while (c[d] > c[d + 1]) d++;
+  let maxval = -1, maxpos = -1;
+  for (let i = d; i < buf2.length; i++) {
+    if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+  }
+  let T0 = maxpos;
+  const x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
+  const a = (x1 + x3 - 2 * x2) / 2;
+  const b = (x3 - x1) / 2;
+  if (a) T0 -= b / (2 * a);
+  return sampleRate / T0;
+}
+
+function updateNeedle(cents) {
+  const angle = (cents / 50) * 90;
+  const needle = document.getElementById('needleGroup');
+  needle.setAttribute('transform', `rotate(${angle}, 200, 120)`);
+  const indicator = document.getElementById('inTuneIndicator');
+  indicator.style.opacity = Math.abs(cents) < 5 ? '1' : '0';
+}
+
+function highlightString(freq) {
+  STRING_IDS.forEach(id => document.getElementById(id).classList.remove('active'));
+  let closest = 0, minDiff = Infinity;
+  STRING_FREQS.forEach((sf, i) => {
+    const diff = Math.abs(Math.log2(freq / sf));
+    if (diff < minDiff) { minDiff = diff; closest = i; }
+  });
+  if (minDiff < 0.15) {
+    document.getElementById(STRING_IDS[5 - closest]).classList.add('active');
+  }
+}
+
+function tick() {
+  if (!analyser) return;
+  const buffer = new Float32Array(analyser.fftSize);
+  analyser.getFloatTimeDomainData(buffer);
+  const freq = autoCorrelate(buffer, audioCtx.sampleRate);
+
+  if (freq > 60 && freq < 1200) {
+    const { note, octave, cents } = freqToNoteInfo(freq);
+    const noteLetter = document.getElementById('noteLetter');
+    const centsEl = document.getElementById('centsValue');
+    const statusEl = document.getElementById('statusText');
+
+    noteLetter.textContent = note;
+    document.getElementById('noteOctave').textContent = `OCTAVE ${octave}`;
+    document.getElementById('freqDisplay').textContent = freq.toFixed(1) + ' Hz';
+
+    updateNeedle(cents);
+    highlightString(freq);
+
+    if (Math.abs(cents) < 5) {
+      noteLetter.className = 'note-letter in-tune';
+      centsEl.className = 'cents-value in-tune';
+      statusEl.className = 'status-text in-tune';
+      statusEl.textContent = '✓ In Tune';
+    } else if (cents > 0) {
+      noteLetter.className = 'note-letter sharp';
+      centsEl.className = 'cents-value sharp';
+      statusEl.className = 'status-text sharp';
+      statusEl.textContent = 'Tune Down ↓';
+    } else {
+      noteLetter.className = 'note-letter flat';
+      centsEl.className = 'cents-value flat';
+      statusEl.className = 'status-text flat';
+      statusEl.textContent = 'Tune Up ↑';
+    }
+    centsEl.textContent = (cents >= 0 ? '+' : '') + cents.toFixed(1) + ' ¢';
+  } else {
+    document.getElementById('noteLetter').textContent = '—';
+    document.getElementById('noteLetter').className = 'note-letter';
+    document.getElementById('noteOctave').textContent = 'OCTAVE —';
+    document.getElementById('freqDisplay').textContent = '— Hz';
+    document.getElementById('centsValue').textContent = '— ¢';
+    document.getElementById('centsValue').className = 'cents-value';
+    document.getElementById('statusText').textContent = 'Listening...';
+    document.getElementById('statusText').className = 'status-text waiting';
+    updateNeedle(0);
+    STRING_IDS.forEach(id => document.getElementById(id).classList.remove('active'));
+  }
+
+  animFrame = requestAnimationFrame(tick);
+}
+
+async function toggleTuner() {
+  const btn = document.getElementById('startBtn');
+  if (isRunning) {
+    if (animFrame) cancelAnimationFrame(animFrame);
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    audioCtx = analyser = stream = null;
+    isRunning = false;
+    btn.textContent = 'Start Tuner';
+    btn.classList.remove('active');
+    document.getElementById('noteLetter').textContent = '—';
+    document.getElementById('statusText').textContent = 'Tap to start listening';
+    document.getElementById('statusText').className = 'status-text waiting';
+    updateNeedle(0);
+    return;
+  }
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 2048;
+    const source = audioCtx.createMediaStreamSource(stream);
+    source.connect(analyser);
+    isRunning = true;
+    btn.textContent = 'Stop Tuner';
+    btn.classList.add('active');
+    document.getElementById('statusText').textContent = 'Listening...';
+    document.getElementById('statusText').className = 'status-text waiting';
+    tick();
+  } catch(e) {
+    document.getElementById('statusText').textContent = 'Mic access denied';
+    document.getElementById('statusText').className = 'status-text sharp';
+  }
+}
+</script>
+</body>
+</html>
